@@ -296,6 +296,34 @@ body.light .set-row{background:rgba(0,0,0,.04);}
 .algo-row{margin:8px 0 2px;text-align:center}
 .algo-row label{display:block;font-size:11px;letter-spacing:.06em;color:var(--mut,#94a3b8);margin-bottom:4px}
 .auto-badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;background:rgba(251,191,36,.18);color:#fbbf24;font-size:10px;font-weight:700;letter-spacing:0}
+
+/* ===== Popup Hội tụ AI (presentation only; does not affect model/backtest) ===== */
+.ai-convergence-overlay{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.72);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:aiPopFade .18s ease;}
+.ai-convergence-dialog{width:min(100%,480px);max-height:min(82dvh,720px);overflow:auto;border-radius:20px;padding:18px;background:linear-gradient(155deg,#172554,#0f172a 72%);color:#f8fafc;border:1px solid rgba(250,204,21,.38);box-shadow:0 24px 80px rgba(0,0,0,.48);}
+body.light .ai-convergence-dialog{background:linear-gradient(155deg,#fff,#f1f5f9);color:#0f172a;border-color:rgba(180,83,9,.28);box-shadow:0 24px 80px rgba(15,23,42,.24);}
+.ai-convergence-head{text-align:center;margin-bottom:14px;}
+.ai-convergence-kicker{font-size:.65rem;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#fbbf24;}
+body.light .ai-convergence-kicker{color:#b45309;}
+.ai-convergence-title{font-size:1.28rem;font-weight:800;margin:4px 0 2px;}
+.ai-convergence-game{font-size:.78rem;opacity:.72;}
+.ai-convergence-score{display:inline-flex;align-items:center;justify-content:center;min-width:94px;padding:7px 16px;margin-top:10px;border-radius:999px;font-size:1.25rem;font-weight:900;color:#052e16;background:linear-gradient(135deg,#86efac,#34d399);box-shadow:0 5px 20px rgba(52,211,153,.2);}
+.ai-convergence-list{display:flex;flex-direction:column;gap:8px;margin:14px 0;}
+.ai-convergence-set{display:flex;align-items:center;gap:8px;padding:10px 11px;border-radius:12px;background:rgba(148,163,184,.12);border:1px solid rgba(148,163,184,.18);}
+body.light .ai-convergence-set{background:rgba(226,232,240,.62);border-color:rgba(100,116,139,.18);}
+.ai-convergence-set.hot{background:rgba(250,204,21,.13);border:1px solid rgba(250,204,21,.62);box-shadow:inset 0 0 0 1px rgba(250,204,21,.08);}
+body.light .ai-convergence-set.hot{background:rgba(254,243,199,.8);border-color:#d97706;}
+.ai-convergence-setno{font-size:.7rem;font-weight:800;opacity:.65;min-width:25px;}
+.ai-convergence-balls{display:flex;align-items:center;flex:1;flex-wrap:wrap;gap:3px;min-width:0;}
+.ai-convergence-balls .ball{width:27px;height:27px;font-size:.65rem;animation:none;}
+.ai-convergence-pct{font-size:.86rem;font-weight:900;white-space:nowrap;color:#cbd5e1;}
+body.light .ai-convergence-pct{color:#334155;}
+.ai-convergence-set.hot .ai-convergence-pct{color:#facc15;}
+body.light .ai-convergence-set.hot .ai-convergence-pct{color:#92400e;}
+.ai-convergence-star{color:#facc15;margin-left:3px;}
+.ai-convergence-close{display:block;width:100%;margin-top:12px;padding:11px 16px;border:0;border-radius:12px;background:linear-gradient(100deg,#facc15,#f59e0b);color:#111827;font:800 .88rem 'Poppins',sans-serif;cursor:pointer;}
+@keyframes aiPopFade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ai-convergence-overlay{animation:none}}
+
 </style>
 </head>
 <body>
@@ -1685,7 +1713,48 @@ function applySetsScroll(el,n){
 function logTrain(html){var el=document.getElementById("trainLog");el.innerHTML=html+"<br>"+el.innerHTML}
 function clearTrainLog(){document.getElementById("trainLog").innerHTML=""}
 
+/* Popup chỉ trình bày kết quả đã có; không can thiệp model, thuật toán hay backtest. */
+function closeAIConvergencePopup(){
+  var old=document.getElementById("aiConvergenceOverlay");
+  if(old)old.remove();
+}
+function showAIConvergencePopup(score,gameType,sets,scores){
+  if(!(Number(score)>80)||!Array.isArray(sets)||!sets.length)return;
+  closeAIConvergencePopup();
+  var overlay=document.createElement("div");overlay.id="aiConvergenceOverlay";overlay.className="ai-convergence-overlay";
+  overlay.setAttribute("role","presentation");
+  var dialog=document.createElement("section");dialog.className="ai-convergence-dialog";
+  dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-labelledby","aiConvergenceTitle");
+  var head=document.createElement("div");head.className="ai-convergence-head";
+  var kicker=document.createElement("div");kicker.className="ai-convergence-kicker";kicker.textContent="✦ AI ANALYSIS ✦";
+  var title=document.createElement("div");title.className="ai-convergence-title";title.id="aiConvergenceTitle";title.textContent="HỘI TỤ AI";
+  var game=document.createElement("div");game.className="ai-convergence-game";game.textContent=GAME_NAMES[gameType]||gameType;
+  var total=document.createElement("div");total.className="ai-convergence-score";total.textContent=Math.round(Number(score))+"%";
+  head.append(kicker,title,game,total);
+  var list=document.createElement("div");list.className="ai-convergence-list";
+  sets.forEach(function(set,i){
+    var pct=Array.isArray(scores)?Number(scores[i]):NaN;
+    var hot=Number.isFinite(pct)&&pct>80;
+    var row=document.createElement("div");row.className="ai-convergence-set"+(hot?" hot":"");
+    var no=document.createElement("span");no.className="ai-convergence-setno";no.textContent="#"+(i+1);
+    var balls=document.createElement("div");balls.className="ai-convergence-balls";
+    balls.innerHTML=renderBalls(set,gameType);
+    var value=document.createElement("span");value.className="ai-convergence-pct";value.textContent=Number.isFinite(pct)?pct+"%":"—";
+    if(hot){var star=document.createElement("span");star.className="ai-convergence-star";star.textContent="★";star.setAttribute("aria-label","Trên 80 phần trăm");value.appendChild(star);}
+    row.append(no,balls,value);list.appendChild(row);
+  });
+  var close=document.createElement("button");close.type="button";close.className="ai-convergence-close";close.textContent="Đóng";close.addEventListener("click",closeAIConvergencePopup);
+  dialog.append(head,list,close);overlay.appendChild(dialog);
+  overlay.addEventListener("click",function(ev){if(ev.target===overlay)closeAIConvergencePopup();});
+  document.body.appendChild(overlay);close.focus();
+}
+if(!window.__aiConvergenceEscBound){
+  window.__aiConvergenceEscBound=true;
+  document.addEventListener("keydown",function(ev){if(ev.key==="Escape")closeAIConvergencePopup();});
+}
+
 async function trainAndPredict(){
+  closeAIConvergencePopup();
   var btn=document.getElementById("btnTrain"),progress=document.getElementById("trainProgress");
   var gameType=document.getElementById("gameTypeTf").value; currentGame=gameType;
 
@@ -1835,7 +1904,7 @@ async function trainAndPredict(){
   var ol=document.getElementById("oddsLine");if(ol)ol.innerHTML=jackpotOddsText(gameType);
   displayResult(allSets[0],gameType,"ai");
   if(meterScore==null){resetMeter();var _b=document.getElementById("meterBadge");_b.textContent="CHƯA ĐỦ KỲ BACKTEST";logTrain("<b style='color:#fbbf24'>[Meter]</b> Cần ≥ 21 kỳ thật để backtest — chưa tính %");}
-  else{applyMeterScore(meterScore);var bt=lastBacktest;logTrain("<b>[Backtest]</b> "+bt.B+" kỳ thật gần nhất · mỗi kỳ chỉ dùng dữ liệu trước đó · TB trùng "+(bt.avgHit.reduce(function(a,b){return a+b},0)/bt.avgHit.length).toFixed(3)+" vs ngẫu nhiên "+(bt.avgExp.reduce(function(a,b){return a+b},0)/bt.avgExp.length).toFixed(3)+" · 50% = ngang ngẫu nhiên");}
+  else{applyMeterScore(meterScore);var bt=lastBacktest;logTrain("<b>[Backtest]</b> "+bt.B+" kỳ thật gần nhất · mỗi kỳ chỉ dùng dữ liệu trước đó · TB trùng "+(bt.avgHit.reduce(function(a,b){return a+b},0)/bt.avgHit.length).toFixed(3)+" vs ngẫu nhiên "+(bt.avgExp.reduce(function(a,b){return a+b},0)/bt.avgExp.length).toFixed(3)+" · 50% = ngang ngẫu nhiên");if(meterScore>80){try{showAIConvergencePopup(meterScore,gameType,allSets,lastSetScores);}catch(popupErr){console.warn("AI convergence popup error",popupErr);}}}
   playResult(); fireworks(); vibratePhone();
   logTrain("<b style='color:#34d399'>[OK]</b> Đã sinh "+allSets.length+" bộ số");
   }catch(err){
@@ -1855,7 +1924,7 @@ async function trainAndPredict(){
       });
       applySetsScroll(listEl2,fbSets.length);
       displayResult(fbSets[0],gameType,"ai");
-      var fbm=computeDynamicMeter(fb,fbSets,gameType,rawDraws.length,0,100);if(fbm!=null)applyMeterScore(fbm);
+      var fbm=computeDynamicMeter(fb,fbSets,gameType,rawDraws.length,0,100);if(fbm!=null){applyMeterScore(fbm);if(fbm>80){try{showAIConvergencePopup(fbm,gameType,fbSets,lastSetScores);}catch(popupErr){console.warn("AI convergence popup error",popupErr);}}}
       playResult(); fireworks();
       logTrain("<b>[Fallback]</b> Freq deterministic — vẫn có kết quả");
     }catch(e2){
